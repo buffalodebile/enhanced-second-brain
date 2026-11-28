@@ -76,3 +76,39 @@ def test_migration_preserves_bom_frontmatter_and_normalizes_profile(
     assert migrated.metadata["summary"] == "Canonical summary"
     assert migrated.body == "# Windows note\n\nBody survives intact.\n"
     assert audit_vault(vault, strict=True)["valid"]
+
+
+def test_migration_keeps_existing_okf_pages_and_generated_skills(vault: Path) -> None:
+    page = vault / "concepts" / "existing.md"
+    page.parent.mkdir()
+    content = (
+        "---\ntype: Concept\ntitle: Existing\ndescription: Short description\n"
+        "summary: Longer summary\ntags: []\nsources: [{resource: 'urn:test', note: kept}]\n"
+        "generated: {by: 'process:test', at: '2026-01-01', extra: kept}\n"
+        "status: stable\ncategory: concepts\nbase_confidence: 0.9\n"
+        "lifecycle: stable\ncreated: '2026-01-01'\nupdated: '2026-01-01'\n"
+        "---\n\n# Existing\n"
+    )
+    page.write_text(content, encoding="utf-8")
+    skill = vault / "_generated-skills" / "example" / "SKILL.md"
+    skill.parent.mkdir(parents=True)
+    skill.write_text("---\nname: example\n---\n\n# Example\n", encoding="utf-8")
+
+    assert audit_vault(vault, strict=True)["valid"]
+    assert migrate_vault(vault, write=True)["count"] == 0
+    assert page.read_text(encoding="utf-8") == content
+    assert skill.read_text(encoding="utf-8") == "---\nname: example\n---\n\n# Example\n"
+
+
+def test_migration_preserves_source_and_generator_extensions(vault: Path) -> None:
+    page = vault / "legacy.md"
+    page.write_text(
+        "---\ntitle: Legacy\nsources: [{resource: 'urn:test', note: kept}]\n"
+        "generated: {by: 'process:test', at: '2026-01-01', extra: kept}\n"
+        "---\n\n# Legacy\n",
+        encoding="utf-8",
+    )
+    assert migrate_vault(vault, write=True)["count"] == 1
+    metadata = parse_markdown(page, vault).metadata
+    assert metadata["sources"][0]["note"] == "kept"
+    assert metadata["generated"]["extra"] == "kept"

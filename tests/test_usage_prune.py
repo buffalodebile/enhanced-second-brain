@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
+import json
 
 import pytest
 from conftest import write_page
@@ -46,6 +47,19 @@ def test_batch_usage_uses_one_timestamp_and_keeps_every_event(settings, vault) -
     assert [row["path"] for row in rows] == ["concepts/a.md", "concepts/b.md"]
     assert {row["at"] for row in rows} == {"2026-09-01T00:00:00+00:00"}
     assert len(events(vault)) == 2
+
+
+def test_legacy_timestamps_contribute_to_usage_decay(settings, vault) -> None:
+    ledger = vault / "_meta" / "usage.jsonl"
+    ledger.parent.mkdir()
+    ledger.write_text(json.dumps({
+        "ts": "2026-01-01T00:00:00+00:00",
+        "event": "cited",
+        "path": "concepts/a.md",
+    }) + "\n", encoding="utf-8")
+    result = aggregate(settings, now=datetime(2026, 1, 1, tzinfo=UTC))["concepts/a.md"]
+    assert result["effective_usage"] == 2.0
+    assert result["decayed_effective_usage"] == 2.0
 
 
 def test_prune_safeguards_archive_and_restore(vault) -> None:

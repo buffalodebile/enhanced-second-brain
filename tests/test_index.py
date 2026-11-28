@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import sqlite3
+
 from conftest import write_page
 
 from enhanced_second_brain.index import query, update
@@ -29,6 +31,20 @@ def test_fts_lifecycle_and_unicode(settings, vault) -> None:
     assert transition["added"] == 1 and transition["removed"] == 1
     (vault / "concepts" / "coast.md").unlink()
     assert update(settings)["removed"] == 1
+
+
+def test_aliases_are_indexed_after_content_version_upgrade(settings, vault) -> None:
+    page = write_page(
+        vault, "concepts/a.md", title="Alpha", description="Example", body="# Alpha"
+    )
+    page.write_text(page.read_text(encoding="utf-8").replace(
+        "title: Alpha\n", "title: Alpha\naliases: [uniquealias]\n"
+    ), encoding="utf-8")
+    update(settings)
+    with sqlite3.connect(vault / "_meta" / "cache" / "esb-fts.sqlite3") as connection:
+        connection.execute("DELETE FROM index_metadata")
+    assert update(settings)["changed"] == 1
+    assert query(settings, "uniquealias", track=False)[0].path == "concepts/a.md"
 
 
 def test_backlinks_protect_linked_pages_without_another_engine(vault) -> None:

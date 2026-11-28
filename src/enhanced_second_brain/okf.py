@@ -13,10 +13,8 @@ OKF_FIELDS = ("type", "title", "description", "tags", "sources", "generated", "s
 EXTENSION_FIELDS = (
     "summary",
     "category",
-    "relationships",
     "base_confidence",
     "lifecycle",
-    "tier",
     "created",
     "updated",
 )
@@ -91,7 +89,7 @@ def _normalize_sources(value: Any) -> list[dict[str, str]]:
     normalized: list[dict[str, str]] = []
     for item in value:
         if isinstance(item, dict) and item.get("resource"):
-            normalized.append({"resource": str(item["resource"])})
+            normalized.append({**item, "resource": str(item["resource"])})
         elif isinstance(item, str):
             normalized.append({"resource": item})
     return normalized
@@ -100,6 +98,7 @@ def _normalize_sources(value: Any) -> list[dict[str, str]]:
 def _normalize_generated(value: Any, now: str) -> dict[str, str]:
     if isinstance(value, dict):
         return {
+            **value,
             "by": str(value.get("by") or "process:enhanced-second-brain"),
             "at": str(value.get("at") or now),
         }
@@ -133,8 +132,6 @@ def audit_page(page: Page, *, strict: bool = True) -> list[str]:
         for key in EXTENSION_FIELDS:
             if key not in data:
                 errors.append(f"missing Enhanced OKF extension: {key}")
-        if data.get("description") != data.get("summary"):
-            errors.append("description and summary must match")
     return errors
 
 
@@ -160,6 +157,8 @@ def migrate_vault(vault: Path, *, write: bool = False) -> dict[str, Any]:
     now = _now()
     for path in iter_page_paths(vault):
         page = parse_markdown(path, vault)
+        if not audit_page(page, strict=True):
+            continue
         metadata = migrated_metadata(page, now=now)
         desired = dump_markdown(metadata, page.body)
         current = path.read_text(encoding="utf-8-sig")

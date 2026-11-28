@@ -11,6 +11,8 @@ from .config import Settings
 from .pages import iter_page_paths, parse_markdown
 from .usage import record_many
 
+INDEX_CONTENT_VERSION = "2"
+
 
 @dataclass
 class SearchResult:
@@ -41,6 +43,7 @@ def connect(vault: Path) -> sqlite3.Connection:
           mtime_ns INTEGER NOT NULL,
           size INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS index_metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE VIRTUAL TABLE IF NOT EXISTS pages USING fts5(
           path UNINDEXED,
           title,
@@ -66,8 +69,12 @@ def _hash(path: Path) -> str:
 def _page_row(path: Path, vault: Path) -> tuple[str, str, str, str, str, str]:
     page = parse_markdown(path, vault)
     tags = " ".join(str(tag) for tag in (page.metadata.get("tags") or []))
+    aliases = page.metadata.get("aliases") or []
+    if isinstance(aliases, str):
+        aliases = [aliases]
     headings = "\n".join(
-        line.lstrip("# ") for line in page.body.splitlines() if line.startswith("#")
+        [str(alias) for alias in aliases]
+        + [line.lstrip("# ") for line in page.body.splitlines() if line.startswith("#")]
     )
     return (
         page.relative_path,
@@ -93,6 +100,10 @@ def _update_connection(
     indexed = {
         row["path"]: row for row in connection.execute("SELECT * FROM documents")
     }
+    version = connection.execute(
+        "SELECT value FROM index_metadata WHERE key = 'content_version'"
+    ).fetchone()
+    reindex = version is None or version["value"] != INDEX_CONTENT_VERSION
     for relative in sorted(indexed.keys() - current.keys()):
         connection.execute("DELETE FROM pages WHERE path = ?", (relative,))
         connection.execute("DELETE FROM documents WHERE path = ?", (relative,))
@@ -110,7 +121,7 @@ def _update_connection(
             if quick_same and not verify_hashes
             else _hash(path)
         )
-        if previous and quick_same and digest == previous["content_hash"]:
+        if previous and quick_same and digest == previous["content_hash"] and not reindex:
             unchanged += 1
             continue
         connection.execute("DELETE FROM pages WHERE path = ?", (relative,))
@@ -126,6 +137,10 @@ def _update_connection(
             changed += 1
         else:
             added += 1
+    connection.execute(
+        "INSERT OR REPLACE INTO index_metadata(key, value) VALUES('content_version', ?)",
+        (INDEX_CONTENT_VERSION,),
+    )
     connection.commit()
     return {
         "added": added,

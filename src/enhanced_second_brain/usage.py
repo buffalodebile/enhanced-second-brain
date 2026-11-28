@@ -1,19 +1,48 @@
 from __future__ import annotations
 
 import json
+import contextlib
+import os
 from collections import defaultdict
 from datetime import UTC, datetime
 import math
 from pathlib import Path
 from typing import Any
 
-from filelock import FileLock
-
 from .config import Settings
 from .errors import ValidationError
 from .pages import is_knowledge_path, safe_relative
 
 EVENTS = {"injected", "opened", "cited"}
+
+
+@contextlib.contextmanager
+def _ledger_lock(vault: Path):
+    lock = vault / "_meta" / "usage.lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("a+b") as stream:
+        stream.seek(0, os.SEEK_END)
+        if stream.tell() == 0:
+            stream.write(b"0")
+            stream.flush()
+        stream.seek(0)
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(stream.fileno(), msvcrt.LK_LOCK, 1)
+            try:
+                yield
+            finally:
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(stream.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
 def ledger_path(vault: Path) -> Path:
@@ -53,8 +82,7 @@ def record_many(
         return []
     ledger = ledger_path(settings.vault)
     ledger.parent.mkdir(parents=True, exist_ok=True)
-    lock = FileLock(str(ledger) + ".lock", timeout=10)
-    with lock, ledger.open("a", encoding="utf-8", newline="\n") as handle:
+    with _ledger_lock(settings.vault), ledger.open("a", encoding="utf-8", newline="\n") as handle:
         for payload in payloads:
             handle.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
         handle.flush()
@@ -94,13 +122,13 @@ def aggregate(
         weight = float(item.get("weight", settings.usage.weights[item["event"]]))
         row["effective_usage"] += weight
         row["events"] += 1
-        timestamp = item.get("at")
+        timestamp = item.get("at") or item.get("ts")
         parsed = None
         if timestamp:
             try:
                 parsed = datetime.fromisoformat(str(timestamp).replace("Z", "+00:00"))
                 if parsed.tzinfo is None:
-                    parsed = parsed.replace(tzinfo=UTC)
+                    parsed = parsed.astimezone()
             except ValueError:
                 parsed = None
         if parsed is not None:
