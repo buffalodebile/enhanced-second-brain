@@ -14,6 +14,7 @@ from .atomic import read_json, write_json, write_text
 from .config import Settings
 from .errors import SafetyError, ValidationError
 from .index import update_paths
+from .freshness import apply_review
 from .okf import audit_page, migrated_metadata
 from .pages import Page, dump_markdown, is_knowledge_path, parse_markdown, safe_relative
 
@@ -88,6 +89,10 @@ def _render(settings: Settings, item: dict[str, Any], now: str) -> dict[str, Any
     metadata["sources"] = sources
     if old:
         metadata["created"] = old.metadata.get("created", metadata["created"])
+    if "verification" in item and item["verification"] is None:
+        raise ValidationError("verification must be a review object")
+    apply_review(settings.vault, Page(path, relative, metadata, body), old,
+                 proposed, item.get("verification"), datetime.fromisoformat(now))
     # Ignore generated timestamps in the proposal when deciding whether anything changed.
     comparable = dict(metadata)
     for field in ("updated", "generated"):
@@ -100,8 +105,17 @@ def _render(settings: Settings, item: dict[str, Any], now: str) -> dict[str, Any
     if unchanged:
         content = snapshot.decode("utf-8")
     else:
-        metadata["updated"] = now
-        metadata["generated"] = {"by": "process:enhanced-second-brain", "at": now}
+        # A verification-only write is not a modification of knowledge content.
+        semantic_unchanged = old is not None and old.body.rstrip() == body.rstrip() and (
+            {k: v for k, v in comparable.items() if k != "freshness"} ==
+            {k: v for k, v in previous.items() if k != "freshness"}
+        )
+        if semantic_unchanged and "updated" in old.metadata and "generated" in old.metadata:
+            metadata["updated"] = old.metadata["updated"]
+            metadata["generated"] = old.metadata["generated"]
+        else:
+            metadata["updated"] = now
+            metadata["generated"] = {"by": "process:enhanced-second-brain", "at": now}
         content = dump_markdown(metadata, body)
     errors = audit_page(Page(path, relative, metadata, body), strict=True)
     if errors:

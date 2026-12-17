@@ -159,6 +159,22 @@ answer counts `2`. Older activity gradually loses weight, so something that was 
 does not stay permanently important. Links, confidence, importance tier, freshness, frequency, and
 last use are combined into the page's utility score.
 
+### Knowledge freshness (not just index freshness)
+
+Search results and `page read` now distinguish confirmed snapshots, historical records,
+unknown or stale knowledge, conflicting evidence, and unavailable sources. An optional OKF
+freshness policy assigns each page a review interval based on its volatility.
+Before using a potentially outdated current claim, the active agent checks its original
+authoritative source if available. A grounded verification receipt is saved through the
+existing checkpoint, even if the body did not need rewriting. Local content changes and
+typed dependency changes automatically invalidate old receipts.
+
+Periodic maintenance offers a small, configurable batch of due pages to the agent for
+proactive review (two by default). This adds no model API, network crawler, background
+daemon or mandatory schedule. If a source cannot be checked, the agent marks it unavailable
+and must not silently treat old information as current. Read [semantic freshness](docs/freshness.md)
+for policies, receipt semantics, source boundaries and limitations.
+
 ### Automatic catch-up
 
 The first `context` call after 24 hours—or after 50 interactions—runs a short local reconciliation:

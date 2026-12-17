@@ -24,6 +24,7 @@ reconcile_after_hours = 24
 reconcile_after_turns = 50
 archive_review_after_days = 30
 backup_after_hours = 24
+freshness_review_limit = 2
 
 [archive]
 inactive_days = 240
@@ -63,6 +64,7 @@ class MaintenanceConfig:
     reconcile_after_turns: int = 50
     archive_review_after_days: int = 30
     backup_after_hours: int = 24
+    freshness_review_limit: int = 2
 
 
 @dataclass(frozen=True)
@@ -154,6 +156,7 @@ def resolve_settings(
                 maintenance.get("archive_review_after_days", 30)
             ),
             backup_after_hours=int(maintenance.get("backup_after_hours", 24)),
+            freshness_review_limit=max(0, min(10, int(maintenance.get("freshness_review_limit", 2)))),
         ),
         archive=ArchiveConfig(
             inactive_days=int(archive.get("inactive_days", 240)),

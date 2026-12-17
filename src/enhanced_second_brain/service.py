@@ -6,6 +6,7 @@ from typing import Any
 from .config import Settings
 from .context import prepare as prepare_context
 from .index import query, results_as_dict, status, update_paths
+from .freshness import Assessor
 from .pages import is_knowledge_path, parse_markdown, safe_relative
 from .usage import record
 
@@ -23,7 +24,7 @@ def read_page(
     from .checkpoints import digest
 
     return {"path": relative, "metadata": page.metadata, "body": page.body,
-            "sha256": digest(snapshot)}
+            "sha256": digest(snapshot), "freshness": Assessor(settings.vault).assess(page)}
 
 
 def upsert_page(

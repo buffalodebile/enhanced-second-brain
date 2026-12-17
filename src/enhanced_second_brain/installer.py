@@ -11,6 +11,7 @@ from typing import Any
 from .automation import _executable, install_automation
 from .config import DEFAULT_TOML, resolve_settings
 from .errors import SafetyError
+from .freshness import AGENT_GUIDANCE
 from .index import rebuild
 from .maintenance import initialize as initialize_maintenance
 from .okf import audit_vault, migrate_vault
@@ -25,6 +26,7 @@ def _instruction_block(vault: Path, executable: str) -> str:
 - At the start of every user request, use the context and capture token injected by the native hook. If no hook injected them, send a generic begin event as described below; do not run a separate context lookup first. `{command} context "<the user's exact request>"` remains available for explicit manual lookup. The hook's single context operation advances maintenance, updates FTS5, returns relevant pages and records injections.
 - Use the returned context only when relevant. If the command reports maintenance work or an archive review, complete the included instruction before the final answer.
 - Read only relevant results with `{command} page read <path>`.
+- {AGENT_GUIDANCE}
 - After using a page in an answer, run `{command} usage record cited <path>`.
 - When a hook supplies a capture turn id, assess durable knowledge before the final answer and run `{command} checkpoint complete --turn-id ID --input <temporary-json-file>`, including an empty updates list when nothing should be retained. Search/read existing pages and merge before creating a new page. Keep decisions, resolved incidents, verified results, lasting preferences and reusable lessons; omit trivial exchanges and immediately reconstructible code details.
 - Without native hooks, run `{command} hook run --provider generic` with a begin event on stdin (session_id, stable event_id, prompt), follow its context and checkpoint instructions, then send an end event. The installing agent must connect this protocol to its own persistent instructions or hook mechanism. Use `page upsert` for explicit manual edits; touched pages are validated and indexed without full reconciliation.

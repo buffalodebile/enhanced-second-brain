@@ -13,6 +13,7 @@ from .backup import backup
 from .config import Settings
 from .errors import ESBError
 from .index import update
+from .freshness import review_candidates
 from .okf import audit_vault, migrate_vault
 from .prune import apply as apply_prune
 from .prune import candidates
@@ -92,17 +93,27 @@ def initialize(settings: Settings, *, now: datetime | None = None) -> dict[str, 
     return state
 
 
-def reconcile(settings: Settings) -> dict[str, Any]:
+def reconcile(settings: Settings, *, now: datetime | None = None) -> dict[str, Any]:
     migration = migrate_vault(settings.vault, write=True)
     audit = audit_vault(settings.vault, strict=True)
     if not audit["valid"]:
         return {"passed": False, "migration": migration, "audit": audit}
+    indexed = update(settings, verify_hashes=True)
+    utility = persist_scores(settings)
+    rows = json.loads(Path(utility["path"]).read_text(encoding="utf-8"))["pages"]
+    review = review_candidates(settings, now=now, utility=rows)
     return {
         "passed": True,
         "migration": migration,
         "audit": audit,
-        "index": update(settings, verify_hashes=True),
-        "utility": persist_scores(settings),
+        "index": indexed,
+        "utility": utility,
+        "freshness_review": {
+            "candidates": review,
+            "instruction": ("Review these candidates when feasible using the freshness protocol; "
+                            "submit grounded verification receipts through the normal checkpoint."
+                            if review else None),
+        },
     }
 
 
@@ -132,7 +143,7 @@ def run_turn(settings: Settings, *, now: datetime | None = None) -> dict[str, An
         )
         reconciliation: dict[str, Any] = {"due": reconcile_due, "ran": False}
         if reconcile_due:
-            result = reconcile(settings)
+            result = reconcile(settings, now=now)
             reconciliation.update({"ran": True, "result": result})
             if result.get("passed"):
                 state["last_reconciled_at"] = _stamp(now)

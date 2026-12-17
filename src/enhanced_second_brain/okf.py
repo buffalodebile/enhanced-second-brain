@@ -7,6 +7,7 @@ from typing import Any
 import yaml
 
 from .errors import ValidationError
+from .freshness import audit_metadata as audit_freshness
 from .pages import Page, dump_markdown, iter_page_paths, parse_markdown
 
 OKF_FIELDS = ("type", "title", "description", "tags", "sources", "generated", "status")
@@ -128,6 +129,8 @@ def audit_page(page: Page, *, strict: bool = True) -> list[str]:
         or not generated.get("at")
     ):
         errors.append("generated must contain by and at")
+    if "freshness" in data:
+        errors.extend(audit_freshness(data["freshness"]))
     if strict:
         for key in EXTENSION_FIELDS:
             if key not in data:

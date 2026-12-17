@@ -94,6 +94,16 @@ and timestamps. Do not run full `reconcile` after capture. The existing 24-hour/
 maintenance, archive review and opt-in private backup keep their cadence. Pages are saved
 locally immediately; capture does not push Git at every turn.
 
+## Refreshing existing knowledge
+
+The begin hook injects freshness guidance and a status for each search result. For a relevant
+current claim that requires review, the agent checks the authoritative source before use,
+then submits a review receipt in the same checkpoint. An unchanged body can still receive a
+new verification receipt. During reconciliation, at most two additional due pages are
+suggested for proactive review by default. See [semantic freshness](freshness.md) for the exact
+receipt format and behavior when a source is unavailable. Stop remains a lightweight capture
+receipt check, not an external verifier.
+
 ## Missed checkpoints and failures
 
 `Stop` reads small state files and requests one continuation if the checkpoint is missing.

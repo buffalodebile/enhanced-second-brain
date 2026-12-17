@@ -60,3 +60,11 @@ See the [Aurora project](../projects/aurora/aurora.md).
 The first agent request after the daily threshold performs deterministic migration and strict audit automatically. Operators
 can run the equivalent `okf migrate` and `okf audit` operations through the
 [internal engine](engine-reference.md) when diagnosing a vault.
+
+
+## Optional semantic freshness extension
+
+Use `freshness.volatility` and optionally `freshness.review_after_days` for current knowledge.
+Verification receipts are engine-owned metadata written through the existing checkpoint protocol.
+Legacy pages without this extension remain valid OKF and have an unknown verification state.
+See [semantic freshness](freshness.md) for the policy and evidence contract.

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import Settings
+from .freshness import Assessor
 from .pages import iter_page_paths, parse_markdown
 from .usage import record_many
 
@@ -21,6 +22,7 @@ class SearchResult:
     description: str
     score: float
     snippet: str
+    freshness: dict[str, Any] | None = None
 
 
 def database_path(vault: Path) -> Path:
@@ -219,6 +221,7 @@ def query(
         rows = connection.execute(sql, (expression, requested)).fetchall()
     finally:
         connection.close()
+    assessor = Assessor(settings.vault)
     results = [
         SearchResult(
             str(r["path"]),
@@ -226,6 +229,7 @@ def query(
             str(r["description"]),
             float(r["score"]),
             str(r["snippet"]),
+            assessor.assess(assessor.read(str(r["path"]))),
         )
         for r in rows
     ]

@@ -14,6 +14,7 @@ from .checkpoints import cache_root, digest, load_turn, pending, turn_path
 from .config import Settings
 from .context import prepare
 from .errors import ValidationError
+from .freshness import AGENT_GUIDANCE
 
 EVENTS = {"UserPromptSubmit": "begin", "Stop": "end", "SessionEnd": "session_end"}
 
@@ -34,7 +35,8 @@ def _instructions(settings: Settings, turn_id: str, outstanding: dict) -> str:
         "exchanges and facts immediately reconstructible from code. Search/read relevant existing "
         "pages and merge into them before creating a new page. Preserve sources and OKF extensions; "
         "never invent verification. Use relative .md body links.\n"
-        f"Write a temporary JSON file outside the vault root and run {command} checkpoint complete "
+        + AGENT_GUIDANCE + "\n"
+        + f"Write a temporary JSON file outside the vault root and run {command} checkpoint complete "
         f"--turn-id {turn_id} --input <file>. Format: {{\"updates\": [{{\"path\": "
         "\"concepts/example.md\", \"expected_sha256\": null, \"metadata\": {\"title\": "
         "\"...\", \"description\": \"...\", \"sources\": [{\"resource\": \"...\"}]}, "

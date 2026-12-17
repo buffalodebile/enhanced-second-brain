@@ -16,14 +16,16 @@ The default cadence is:
 
 - Every request: one `context` call; cheap state check plus incremental indexing and local search.
 - After 24 hours or 50 requests, whichever comes first: strict OKF reconciliation, FTS5 verification,
-  and utility recalculation.
+  and utility recalculation, plus a bounded semantic [freshness review](freshness.md) for the active agent.
 - After 30 days: return cold candidates to the agent. The agent reads them and records its selection
   with `maintenance review`; the engine never archives the entire list blindly by default.
 - After 24 hours, when private backup is explicitly enabled: run the validated private Git backup.
 
 The interaction threshold handles periods of intense editing. The time threshold catches up after a
 quiet period. If no agent request occurs, nothing runs; the next request performs the overdue work.
-That is safe because an inactive agent is not creating new knowledge. This protocol is independent
+An inactive agent does not create new knowledge, but external facts may change during inactivity.
+The next relevant retrieval checks review deadlines; unattended reconciliation can report due pages
+but cannot verify their factual claims without an agent and access to their sources. This protocol is independent
 of the model provider, but the host application must be able to run local commands and retain the
 managed instruction. A browser-only chat cannot operate this local loop by itself.
 

@@ -14,6 +14,7 @@ them.
   its governance extensions separate from the official OKF fields. See [OKF profile](okf-profile.md).
 - **SQLite FTS5/BM25:** incremental Unicode-aware retrieval without embeddings, a GPU, or a search
   daemon. See [retrieval and benchmarks](retrieval-and-benchmarks.md).
+- **Semantic freshness:** per-page review policies, content/dependency-bound receipts and bounded agent-driven reviews; see [semantic freshness](freshness.md).
 - **Local usage ledger:** records page injection, opening, and citation without storing prompts or
   answers. See [usage and archival](usage-and-archival.md).
 - **Agent-driven maintenance:** a portable prompt counter and timestamps trigger reconciliation,
