@@ -210,3 +210,30 @@ def test_hook_injects_freshness_state_and_review_protocol(settings, monkeypatch)
     assert '"status": "unknown"' in result["context"]
     assert "verification" in result["context"]
     assert "Before relying on a current factual claim" in result["context"]
+
+
+def test_windows_crlf_round_trip_keeps_verification_and_content(settings):
+    """Simulate Windows editor and text-mode writes on every CI platform."""
+    relative = "concepts/topic.md"
+    path = note(settings)
+    original = path.read_text(encoding="utf-8")
+    path.write_text(original, encoding="utf-8", newline="\r\n")
+    before = read_page(settings, relative, track=False)
+    assert before["body"] == "# Topic\n\nOriginal claim\n"
+    original_updated = before["metadata"]["updated"]
+    for when in (NOW, NOW + timedelta(days=8)):
+        snapshot = read_page(settings, relative, track=False)
+        rendered = _render(settings, {
+            "path": relative, "expected_sha256": snapshot["sha256"],
+            "metadata": {"title": snapshot["metadata"]["title"],
+                         "description": snapshot["metadata"]["description"],
+                         "freshness": {"volatility": "high"}},
+            "body": snapshot["body"],
+            "verification": {"status": "confirmed", "evidence": [RESOURCE]},
+        }, when.isoformat())
+        path.write_text(rendered["content"], encoding="utf-8", newline="\r\n")
+        assert b"\r\r\n" not in path.read_bytes()
+        assert state(settings, relative, when + timedelta(days=1))["status"] == "fresh"
+        assert read_page(settings, relative, track=False)["body"] == before["body"]
+        assert read_page(settings, relative, track=False)["metadata"]["updated"] == original_updated
+    assert parse_markdown(path, settings.vault).body == before["body"]

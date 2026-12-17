@@ -97,13 +97,21 @@ def iter_page_paths(vault: Path) -> Iterable[Path]:
                 yield path
 
 
+def normalize_newlines(text: str) -> str:
+    """Canonical text independent of the platform's text-mode newline translation."""
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def parse_markdown(path: Path, vault: Path | None = None, *, text: str | None = None) -> Page:
     # Accept ordinary UTF-8 and strip the BOM commonly emitted by Windows
     # editors so a valid frontmatter fence is never mistaken for body text.
     text = path.read_text(encoding="utf-8-sig") if text is None else text.lstrip("\ufeff")
+    # Raw byte snapshots bypass the universal-newline conversion of read_text.
+    # Normalize both paths identically before parsing, hashing, or rendering.
+    text = normalize_newlines(text)
     metadata: dict[str, Any] = {}
     body = text
-    if text.startswith(("---\n", "---\r\n")):
+    if text.startswith("---\n"):
         lines = text.splitlines(keepends=True)
         closing = next(
             (i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), None
@@ -125,7 +133,7 @@ def dump_markdown(metadata: dict[str, Any], body: str) -> str:
     yaml_text = yaml.safe_dump(
         metadata, allow_unicode=True, sort_keys=False, width=1000
     ).strip()
-    return f"---\n{yaml_text}\n---\n\n{body.rstrip()}\n"
+    return f"---\n{yaml_text}\n---\n\n{normalize_newlines(body).rstrip()}\n"
 
 
 def page_links(page: Page) -> list[str]:

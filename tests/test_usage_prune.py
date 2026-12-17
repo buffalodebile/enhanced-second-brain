@@ -154,3 +154,22 @@ def test_path_confinement(settings, vault, tmp_path) -> None:
     operational.write_text("not knowledge", encoding="utf-8")
     with pytest.raises(ValidationError, match="knowledge Markdown"):
         record(settings, "opened", operational)
+
+
+def test_concurrent_first_usage_write_on_empty_ledger(settings, vault):
+    from threading import Barrier
+
+    write_page(vault, "concepts/first.md", title="First", description="First use", body="# First")
+    workers = 12
+    barrier = Barrier(workers)
+
+    def write():
+        barrier.wait(timeout=10)
+        record(settings, "cited", "concepts/first.md")
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futures = [pool.submit(write) for _ in range(workers)]
+        for future in futures:
+            future.result(timeout=40)
+    assert len(events(vault)) == workers
+    assert aggregate(settings)["concepts/first.md"]["effective_usage"] == 2 * workers

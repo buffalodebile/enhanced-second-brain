@@ -17,7 +17,7 @@ import yaml
 
 from .config import Settings
 from .errors import SafetyError, ValidationError
-from .pages import Page, is_knowledge_path, iter_page_paths, parse_markdown, safe_relative
+from .pages import Page, is_knowledge_path, iter_page_paths, normalize_newlines, parse_markdown, safe_relative
 
 POLICIES = {"historical": None, "low": 180, "medium": 30, "high": 7, "live": 0}
 DEPENDENCY_TYPES = {"depends_on", "derived_from", "based_on"}
@@ -46,7 +46,7 @@ def _hash(value: Any) -> str:
 def content_hash(page: Page) -> str:
     """Bind the receipt to meaning-bearing content, not usage or review timestamps."""
     return _hash({
-        "body": page.body.replace("\r\n", "\n").lstrip("\r\n").rstrip(),
+        "body": normalize_newlines(page.body).lstrip("\n").rstrip(),
         **{key: page.metadata.get(key) for key in
            ("type", "title", "description", "sources", "relationships", "status", "lifecycle")},
     })

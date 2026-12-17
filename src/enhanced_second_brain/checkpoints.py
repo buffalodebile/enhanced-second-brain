@@ -16,7 +16,7 @@ from .errors import SafetyError, ValidationError
 from .index import update_paths
 from .freshness import apply_review
 from .okf import audit_page, migrated_metadata
-from .pages import Page, dump_markdown, is_knowledge_path, parse_markdown, safe_relative
+from .pages import Page, dump_markdown, is_knowledge_path, normalize_newlines, parse_markdown, safe_relative
 
 
 def digest(value: str | bytes) -> str:
@@ -69,6 +69,7 @@ def _render(settings: Settings, item: dict[str, Any], now: str) -> dict[str, Any
     body = item.get("body")
     if not isinstance(proposed, dict) or not isinstance(body, str):
         raise ValidationError("Each update requires metadata and a complete Markdown body")
+    body = normalize_newlines(body)
     for field in ("title", "description"):
         if not isinstance(proposed.get(field), str) or not proposed[field].strip():
             raise ValidationError(f"Update metadata requires a nonempty {field}")
