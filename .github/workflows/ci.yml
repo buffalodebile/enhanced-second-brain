@@ -29,6 +29,21 @@ jobs:
       - run: python scripts/benchmark_hooks.py --pages 500 2500 --repeats 10
         if: matrix.python == '3.13'
 
+  go-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.0"
+          cache-dependency-path: native/go.sum
+      - working-directory: native
+        run: go test -v ./...
+
   smoke:
     runs-on: ubuntu-latest
     steps:
@@ -63,9 +78,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.0"
+          cache-dependency-path: native/go.sum
       - run: python -m pip install . pyinstaller
-      - run: python -m PyInstaller --onedir --name enhanced-second-brain standalone.py
-      - run: python scripts/package_standalone.py --source dist/enhanced-second-brain --output "dist/${{ matrix.asset }}"
+      - run: python -m PyInstaller --onedir --name esb-py standalone.py
+      - name: Build native Go hot-path entrypoint (Unix)
+        if: runner.os != 'Windows'
+        working-directory: native
+        env:
+          CGO_ENABLED: "0"
+        run: go build -ldflags="-s -w" -o ../dist/esb-py/enhanced-second-brain ./cmd/esb
+      - name: Build native Go hot-path entrypoint (Windows)
+        if: runner.os == 'Windows'
+        working-directory: native
+        env:
+          CGO_ENABLED: "0"
+        run: go build -ldflags="-s -w" -o ../dist/esb-py/enhanced-second-brain.exe ./cmd/esb
+      - run: python scripts/package_standalone.py --source dist/esb-py --output "dist/${{ matrix.asset }}"
       - name: Test the agent-driven macOS/Linux installation
         if: runner.os != 'Windows'
         shell: bash
@@ -73,7 +104,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/esb-agent"
           python -m zipfile -e "$PWD/dist/${{ matrix.asset }}" "$RUNNER_TEMP/esb-agent"
           engine="$RUNNER_TEMP/esb-agent/enhanced-second-brain/enhanced-second-brain"
-          chmod +x "$engine"
+          chmod +x "$engine" "$RUNNER_TEMP/esb-agent/enhanced-second-brain/esb-py"
           "$engine" --vault "$RUNNER_TEMP/SecondBrain" install --no-hooks
           "$engine" --vault "$RUNNER_TEMP/SecondBrain" context "installation verification"
           "$engine" --vault "$RUNNER_TEMP/SecondBrain" doctor
@@ -116,7 +147,7 @@ jobs:
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, smoke, standalone, secret-scan]
+    needs: [test, go-test, smoke, standalone, secret-scan]
     runs-on: ubuntu-latest
     permissions:
       contents: write

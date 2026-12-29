@@ -13,6 +13,12 @@ path = "."
 
 [retrieval]
 max_results = 5
+auto_token_cap = 300
+turn_token_cap = 1200
+sync_file_budget = 24
+sync_dir_budget = 16
+semantic_enabled = false
+semantic_model = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 [usage.weights]
 injected = 0.25
@@ -40,6 +46,17 @@ main_branch = "main"
 snapshot_branch = "backup-snapshot"
 
 """
+
+
+@dataclass(frozen=True)
+class RetrievalConfig:
+    max_results: int = 5
+    auto_token_cap: int = 300
+    turn_token_cap: int = 1200
+    sync_file_budget: int = 24
+    sync_dir_budget: int = 16
+    semantic_enabled: bool = False
+    semantic_model: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 
 
 @dataclass(frozen=True)
@@ -80,6 +97,7 @@ class Settings:
     vault: Path
     config_file: Path | None
     max_results: int = 5
+    retrieval: RetrievalConfig = field(default_factory=RetrievalConfig)
     usage: UsageConfig = field(default_factory=UsageConfig)
     maintenance: MaintenanceConfig = field(default_factory=MaintenanceConfig)
     archive: ArchiveConfig = field(default_factory=ArchiveConfig)
@@ -140,10 +158,21 @@ def resolve_settings(
     merged_weights = {
         name: float(weights.get(name, value)) for name, value in defaults.items()
     }
+    max_results = int(retrieval.get("max_results", 5))
+    retrieval_cfg = RetrievalConfig(
+        max_results=max_results,
+        auto_token_cap=max(80, int(retrieval.get("auto_token_cap", 300))),
+        turn_token_cap=max(300, int(retrieval.get("turn_token_cap", 1200))),
+        sync_file_budget=max(1, int(retrieval.get("sync_file_budget", 24))),
+        sync_dir_budget=max(1, int(retrieval.get("sync_dir_budget", 16))),
+        semantic_enabled=bool(retrieval.get("semantic_enabled", False)),
+        semantic_model=str(retrieval.get("semantic_model", "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")),
+    )
     return Settings(
         vault=resolved,
         config_file=config_file,
-        max_results=int(retrieval.get("max_results", 5)),
+        max_results=max_results,
+        retrieval=retrieval_cfg,
         usage=UsageConfig(merged_weights),
         maintenance=MaintenanceConfig(
             reconcile_after_hours=int(

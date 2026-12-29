@@ -27,8 +27,9 @@ plugin, or a database server. Do not add a dependency on one model provider.
 3. Download the ZIP asset and `SHA256SUMS` from the latest GitHub release. Verify the ZIP hash before
    extracting it. Stop and report an integrity failure if the checksum does not match.
 4. Extract the ZIP into a temporary directory, then replace the stable `app` directory with the
-   extracted `enhanced-second-brain/` directory. Keep its `_internal` directory beside the
-   executable; never copy only the executable:
+   extracted `enhanced-second-brain/` directory. Keep `esb-py` (or `esb-py.exe`) and its
+   `_internal` directory beside the native `enhanced-second-brain` executable; never copy only one
+   file:
    - Windows application directory: `%LOCALAPPDATA%\EnhancedSecondBrain\app`
    - Windows executable: `%LOCALAPPDATA%\EnhancedSecondBrain\app\enhanced-second-brain.exe`
    - macOS/Linux application directory: `${XDG_DATA_HOME:-~/.local/share}/enhanced-second-brain/app`

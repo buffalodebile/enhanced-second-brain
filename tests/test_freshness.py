@@ -201,15 +201,19 @@ def test_local_source_resource_triggers_invalidation(settings):
 
 def test_hook_injects_freshness_state_and_review_protocol(settings, monkeypatch):
     from enhanced_second_brain import hooks
+    from enhanced_second_brain.installer import _instruction_block
     note(settings)
     monkeypatch.setattr("enhanced_second_brain.automation._executable", lambda: "/tools/esb")
     result = hooks.run(settings, "generic", {
         "event": "begin", "session_id": "freshness-session",
         "event_id": "freshness-event", "prompt": "Freshness topic",
     })
-    assert '"status": "unknown"' in result["context"]
-    assert "verification" in result["context"]
-    assert "Before relying on a current factual claim" in result["context"]
+    assert "[unk]" in result["context"]
+    assert "Verify stale/unk claims" in result["context"]
+    assert result["tokens"] <= 300
+    persistent = _instruction_block(settings.vault, "/tools/esb")
+    assert "Before relying on a current factual claim" in persistent
+    assert "verification" in persistent
 
 
 def test_windows_crlf_round_trip_keeps_verification_and_content(settings):

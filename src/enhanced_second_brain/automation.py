@@ -29,6 +29,9 @@ def _run(command: list[str]) -> None:
 
 
 def _executable() -> str:
+    entrypoint = os.environ.get("ESB_ENTRYPOINT")
+    if entrypoint and Path(entrypoint).is_file():
+        return str(Path(entrypoint).resolve())
     if getattr(sys, "frozen", False):
         return str(Path(sys.executable).resolve())
     script = "esb.exe" if os.name == "nt" else "esb"

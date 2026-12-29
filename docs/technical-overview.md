@@ -12,8 +12,18 @@ them.
 
 - **Enhanced OKF v0.2 profile:** consistent metadata and portable knowledge pages. The project keeps
   its governance extensions separate from the official OKF fields. See [OKF profile](okf-profile.md).
-- **SQLite FTS5/BM25:** incremental Unicode-aware retrieval without embeddings, a GPU, or a search
-  daemon. See [retrieval and benchmarks](retrieval-and-benchmarks.md).
+- **Hybrid native Go + Python engine:** a compiled native Go binary (`enhanced-second-brain`,
+  `CGO_ENABLED=0` with embedded SQLite FTS5 via `modernc.org/sqlite`) executes the hot path
+  (`hook run`, `search`, `timeline`, section reads, relevance gating, strict 300-token budgeting,
+  and O(1) bounded incremental sync) with sub-50 ms startup on Windows/Linux/macOS. A companion
+  Python worker (`esb-py`) handles cold maintenance, OKF migration/audit, archival, portable ZIP
+  export/restore, checkpoints, local rollback, and optional ONNX embeddings. Both share the same
+  disposable SQLite v3 index.
+- **SQLite v3 composite index (FTS5/BM25 + structured narrowing + 1-hop links):** section-level
+  content-hashed chunks, structured SQLite filters, diacritic folding, compact FR↔EN bilingual
+  synonym expansion, temporal/historical modes, and chronological timelines—zero ML model or
+  daemon required by default. Optional local multilingual ONNX embeddings (`pip install .[semantic]`)
+  are off by default and strictly opt-in. See [retrieval and benchmarks](retrieval-and-benchmarks.md).
 - **Semantic freshness:** per-page review policies, content/dependency-bound receipts and bounded agent-driven reviews; see [semantic freshness](freshness.md).
 - **Local usage ledger:** records page injection, opening, and citation without storing prompts or
   answers. See [usage and archival](usage-and-archival.md).
