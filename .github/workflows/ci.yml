@@ -146,7 +146,7 @@ jobs:
         uses: ./.github/actions/test-python
         with:
           python-version: "3.13"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.asset }}
           path: dist/${{ matrix.asset }}
