@@ -52,6 +52,7 @@ jobs:
       - run: /tmp/esb-smoke/bin/esb --vault /tmp/new-brain doctor
 
   standalone:
+    name: standalone (${{ matrix.os }}, ${{ matrix.asset }})
     strategy:
       fail-fast: false
       matrix:

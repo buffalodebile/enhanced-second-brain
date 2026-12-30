@@ -67,6 +67,15 @@ def _seed_multilingual_vault(vault: Path) -> None:
     )
 
 
+def test_casual_header_token_budget(settings) -> None:
+    # Different UUIDs tokenize differently. Compare the budget on a stable input.
+    turn_id = "4ac58e2b9f634c09a6de3cf118d58472"
+    header, included = hooks.format_compact_context(settings, turn_id, {}, [])
+    assert not included
+    assert header == f"ESB capture turn: {turn_id}."
+    assert gating.budget_tokens(header) <= 30
+
+
 def test_gating_skips_casual_turns_and_keeps_uncertain_searchable(settings, vault) -> None:
     _seed_multilingual_vault(vault)
     index.rebuild(settings)
@@ -77,9 +86,9 @@ def test_gating_skips_casual_turns_and_keeps_uncertain_searchable(settings, vaul
             {"event": "begin", "session_id": "gating-s", "event_id": f"ev-{casual}", "prompt": casual},
         )
         assert res["gated"] is True
-        assert "reranker" not in res["context"].lower()
-        assert "[1]" not in res["context"]
-        assert res["tokens"] <= 30
+        expected = f"ESB capture turn: {res['turn_id']}."
+        assert res["context"] == expected
+        assert res["tokens"] == gating.budget_tokens(expected)
         checkpoints.complete(settings, res["turn_id"], {"updates": []})
 
     # Uncertain 1-word query remains searchable
