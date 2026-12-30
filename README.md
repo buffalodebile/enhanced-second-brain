@@ -1,129 +1,94 @@
 # Enhanced Second Brain
 
 [![CI](https://github.com/buffalodebile/enhanced-second-brain/actions/workflows/ci.yml/badge.svg)](https://github.com/buffalodebile/enhanced-second-brain/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-## Fast, autonomous personal memory that survives the chat
+### Give your AI a memory that grows with you.
 
-Every new conversation starts from zero. You repeat your preferences, projects, and decisions, while
-useful context slowly disappears into old chats and scattered notes.
+New AI chats often start without the context from your previous conversations. You end up explaining your projects again, repeating your preferences, and losing track of decisions.
 
-Enhanced Second Brain turns a folder of portable **OKF v0.2 Markdown** files into a private,
-offline, provider-neutral memory that any local AI agent can search, update, and roll back—without
-a server, daemon, cloud API, GPU, extra model call, or new account.
+**Enhanced Second Brain gives your AI long-term memory.** It remembers useful information across conversations, finds what matters when you need it, and can keep your knowledge organized and up to date as you work.
 
-## What's new in v0.10.0
+Your second brain lives in a folder of plain Markdown files on your own computer. You can read, edit, move, back up, and use those files with compatible local AI agents, including Codex and Claude Code.
 
-- **Hybrid native Go + Python engine:** a compiled native Go binary (`enhanced-second-brain`,
-  `CGO_ENABLED=0` with embedded SQLite FTS5) runs the hot path (`hook run`, `search`, `timeline`,
-  section reads, gating, token budgeting, and bounded sync), delegating cold maintenance, archival,
-  OKF migration, checkpoints, and portable export to a companion Python worker (`esb-py`).
-- **Nearly invisible everyday turns:** cheap local relevance gating injects **zero notes** on
-  casual turns (`"thanks"`, `"merci"`, `"ok"`), while searchable turns are **strictly capped at
-  ≤ 300 tokens** (protocol header + freshness flags + 0–3 verified passages) and **≤ 1,200 tokens**
-  by default across follow-up reads, with per-session deduplication and paged cursors.
-- **O(1) bounded external-edit sync (zero daemon):** internal writes index immediately; external
-  edits (e.g. Obsidian) are detected via a bounded persistent cursor plus mandatory disk
-  verification of every selected passage before injection—eliminating the v0.9.0 O(N) full-vault
-  walk slowdown at 2,500–50,000 notes.
-- **Composite retrieval & timelines:** section-level content-hashed indexing, structured SQLite
-  narrowing with soft project preference and automatic widening, exact-identifier boost, curated
-  bilingual FR↔EN synonym expansion, current vs. historical modes (so *"What did we think in June?"*
-  still recalls superseded decisions), 1-hop explicit link expansion, and paginated timelines with
-  missing-period detection.
-- **Optional local multilingual embeddings (`pip install .[semantic]`):** strictly off by default
-  and excluded from standard release ZIPs; adds incremental per-section ONNX vectors
-  (`sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`) with clean lexical fallback for
-  zero-lexical-overlap FR↔EN paraphrases.
-- **Autonomous, reversible editing:** mid-turn idempotent persistence (`checkpoint stage --op-id`),
-  conflict-preserving merge protection, secret-value guards, `"do not remember"` enforcement, and
-  atomic local snapshots (`_meta/cache/history/`) with tested `undo` / `rollback`.
+## Why use it?
 
-## Installation: give the job to your agent
+- **Stop repeating yourself.** Carry your preferences, projects, research, and decisions from one chat to the next.
+- **Let your AI maintain its own memory.** It can save useful discoveries, update existing notes, flag outdated information, and recover previous versions.
+- **Keep your AI fast.** It retrieves small, relevant pieces of knowledge instead of loading your entire brain into every conversation.
+- **Keep control of your data.** Your knowledge is stored locally in files you can open with any text editor or Obsidian. Relevant context is shared with the AI you use.
+- **Keep your costs down.** The memory engine runs locally and requires no additional AI API, subscription, database server, or background service. Your AI provider's usual costs still apply.
 
-Send this message to any local AI agent that can access files and run commands:
+## Get started
 
-> Install Enhanced Second Brain from https://github.com/buffalodebile/enhanced-second-brain.
-> Follow AGENT_INSTALL.md, use my existing notes folder if I provide one, and verify everything.
+Copy the message below and send it to your local AI agent:
 
-The agent detects your OS/CPU, downloads one verified self-contained application ZIP (about 15 MB
-on Windows—containing the native Go entrypoint, `esb-py`, and `_internal/`), adopts or creates the
-knowledge folder, builds the disposable SQLite v3 index, writes compact persistent instructions to
-`AGENTS.md`, connects detected Codex/Claude hooks (preserving existing settings), creates
-`_local/.env` and `_local/documents/` with restricted permissions, and runs `doctor`. No daemon,
-background task, Python installation, or database server is required.
+> Install Enhanced Second Brain from https://github.com/buffalodebile/enhanced-second-brain. Follow AGENT_INSTALL.md, use my existing notes folder if I provide one, and verify everything.
 
-See [automatic capture and hooks](docs/hooks.md), [semantic freshness](docs/freshness.md), and
-[agent installation protocol](AGENT_INSTALL.md).
+Your agent handles the installation and connects your knowledge folder. You can keep your existing notes or start fresh.
 
-## Measured results (Windows 11, i7-13620H, 100 warm samples per p95)
+Available for **Windows, macOS (Intel and Apple Silicon), and Linux**. The standalone release needs no separate Python installation.
 
-Controlled isolated fixtures scaling from **500 to 50,000 notes** (same gold & held-out queries
-with realistic distractors, near duplicates, misleading project names, and obsolete versions; full
-methodology, ablations, and honest latency gap analysis in
-[docs/scaling-benchmark-2026-12-29.md](docs/scaling-benchmark-2026-12-29.md)):
+[Installation guide](AGENT_INSTALL.md) · [Download releases](https://github.com/buffalodebile/enhanced-second-brain/releases) · [Automatic memory and hooks](docs/hooks.md)
 
-| Measure | Baseline v0.9.0 | Upgraded v0.10.0 (500 → 50k) |
-|---|---:|---:|
-| 2,500-note `hook begin` p50 / p95 (portable exe) | 8,277 ms / 10,534 ms | **217 ms / 370 ms** (38× faster p50) |
-| 10,000-note `hook begin` p50 / p95 (100 warm) | O(N) walk | **255 ms / 394 ms** (read-only Go `search`: 42–52 ms) |
-| 50,000-note `hook begin` p50 / p95 (100 warm) | O(N) walk | **421 ms / 499 ms** (`Stop` idle: 35 ms p50 / 55 ms p95) |
-| Automatic hook output (`cl100k_base` / conservative est) | 1,485 / 2,016 tokens | **≤ 233 / ≤ 299 tokens** (≤ 300 cap enforced) |
-| Casual `"thanks"` turn | 0 notes / 731 tokens | **0 notes / 28–30 tokens** (0/10 false positives) |
-| Gold Recall@5 & Held-out Recall@5 (500 → 50,000 notes) | 100% (at 500) | **100% → 100%** (0.0 pt drop across 100× growth) |
-| Zero-overlap FR↔EN paraphrases (lexical vs optional ONNX) | 25% | **25% default lexical → 75% optional ONNX** |
+## What can you do with it?
 
-*Note on Windows Defender tail latency:* In-process Go bounded sync + SQLite FTS5 search takes
-**8.7 ms**, and read-only Go `search` finishes in **42–52 ms** including process startup. On
-Windows 11, synchronous AV scanning of the 5 per-turn hook JSON files adds ~200–350 ms on
-non-excluded temp folders; this remaining gap against the 100 ms / 200 ms stretch target is
-documented openly in the benchmark report.
+| Ask your AI | What your second brain helps it do |
+| --- | --- |
+| "What did we decide about this project last month?" | Find the original decision and its supporting notes. |
+| "Remember this preference for next time." | Save it so future conversations can use it. |
+| "Is this information still current?" | Identify notes that need checking and review their sources. |
+| "Update my notes with what we learned today." | Merge new knowledge into the existing files. |
+| "Export my second brain." | Create a portable ZIP you can move to another machine. |
 
-## Your context, in one portable file
+## How it works
 
-Ask your local agent:
+1. **Find** — When you submit a relevant prompt, the agent receives a short selection of useful notes. It can search further whenever it needs more context.
+2. **Work** — The agent uses that knowledge to answer your questions or work on your projects.
+3. **Remember** — The agent can save lasting information, update notes, and correct outdated knowledge as you go.
 
-> Export my Enhanced Second Brain as one portable bundle, verify it, and tell me where you saved it.
+Automatic retrieval is limited to 300 tokens by default. Simple replies like "thanks" skip retrieval altogether. Your notes remain the source of truth, and changes can be rolled back.
 
-The resulting `.zip` contains OKF Markdown knowledge, reversibly archived notes, attachments,
-settings, and usage history with SHA-256 verification. Disposable SQLite caches (`esb-fts.sqlite3`,
-`esb-vectors.sqlite3`), local rollback snapshots (`_meta/cache/history/`), `_local/` credentials,
-Git internals, and machine-specific instructions are excluded automatically and regenerated on
-restore. See [context sovereignty and portable export](docs/context-sovereignty.md).
+## Built to stay fast as your brain grows
 
-## Markdown and OKF together
+The v0.10.0 benchmark on a Windows 11 laptop used synthetic knowledge bases from 500 to 50,000 notes.
 
-- **Markdown** is the readable file: headings, paragraphs, lists, tables, and relative `.md` links.
-- **OKF v0.2** is the portable YAML contract: `type`, `title`, `description`, `tags`, `sources`,
-  `generated`, `status`, plus Enhanced Second Brain governance extensions (`freshness`,
-  `relationships`, `tier`, `lifecycle`, `effective_date`).
+| Measure | Result |
+| --- | --- |
+| 2,500 notes | 217 ms median memory hook time (38× faster than v0.9.0) |
+| 10,000 notes | 255 ms median |
+| 50,000 notes | 421 ms median, 499 ms p95 |
+| Retrieval quality on the tested queries | All expected results found in the top five across the tested vault sizes |
 
-```markdown
----
-type: Decision
-title: Keep search local
-description: Use a disposable local index over portable knowledge files.
-tags: [architecture, privacy]
-sources:
-  - resource: notes/architecture-review.md
-generated: {by: process:enhanced-second-brain, at: 2026-09-01T00:00:00Z}
-status: stable
----
+These are controlled benchmark results. Real-world speeds and retrieval accuracy depend on your computer, notes, and queries. The optional local semantic search extension can help with queries that use different wording from the saved notes.
 
-# Keep search local
+[Full benchmark and methodology](docs/scaling-benchmark-2026-12-29.md)
 
-The knowledge files remain authoritative. The search database can always be rebuilt.
-```
+## Your memory goes wherever you go
 
-## Limits
+You can export your knowledge as one verified ZIP, restore it on another computer, or use the same Markdown files with a different compatible agent. Search indexes can be rebuilt from your files. Local credentials and machine-specific caches are excluded from exports. Exports are not encrypted automatically.
 
-- A local agent needs filesystem and command access; a browser-only chat cannot read local files.
-- Default zero-ML retrieval relies on FTS5/BM25, diacritic folding, and curated FR↔EN synonyms;
-  pure zero-overlap cross-lingual paraphrases benefit from the optional `[semantic]` ONNX extra or
-  active-agent follow-up reformulation.
-- External edits outside `esb` (e.g. Obsidian) are picked up immediately on selected hits and
-  within a bounded passive cursor sweep otherwise; run `index update` or `reconcile` before
-  claiming exhaustive absence.
-- Remote backup is opt-in and must point to a private destination; portable ZIPs are not encrypted
-  automatically.
+[Portable export and privacy](docs/context-sovereignty.md)
 
-Apache-2.0 licensed.
+## Learn more
+
+- [Installation and supported agents](AGENT_INSTALL.md)
+- [How automatic memory capture works](docs/hooks.md)
+- [How information freshness is managed](docs/freshness.md)
+- [Performance, retrieval, and scaling results](docs/scaling-benchmark-2026-12-29.md)
+- [Contributing](CONTRIBUTING.md)
+
+<details>
+<summary>Technical details (v0.10.0)</summary>
+
+The native Go engine handles fast search and automatic retrieval using SQLite FTS5. A companion Python worker handles maintenance, migration, checkpoints, and export. Notes use the OKF v0.2 Markdown format with metadata for sources, relationships, and freshness. Optional local multilingual embeddings are available with `pip install .[semantic]`.
+
+The default lexical search supports French and English vocabulary expansion, exact identifiers, historical queries, and linked notes. Semantic search is optional and may improve matches where queries and notes share no words. External edits are verified when selected and picked up through bounded scans; run `index update` or `reconcile` before an exhaustive search.
+
+A local agent needs file and command access to use the toolkit. Browser-only chats cannot directly access your local files. Remote backup is opt-in and should point to a private destination.
+
+</details>
+
+## License
+
+[Apache License 2.0](LICENSE).
