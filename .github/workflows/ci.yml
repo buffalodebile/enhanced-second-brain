@@ -146,7 +146,7 @@ jobs:
         uses: ./.github/actions/test-python
         with:
           python-version: "3.13"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.asset }}
           path: dist/${{ matrix.asset }}
@@ -161,15 +161,33 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  verify-artifacts:
+    needs: standalone
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: enhanced-second-brain-*
+          path: release-assets
+          merge-multiple: true
+      - name: Verify the four release ZIPs
+        run: |
+          cd release-assets
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 4
+          for asset in enhanced-second-brain-{linux-x64,windows-x64,macos-arm64,macos-x64}.zip; do
+            test -f "$asset"
+            unzip -tq "$asset"
+          done
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [test, go-test, smoke, standalone, secret-scan]
+    needs: [test, go-test, smoke, standalone, secret-scan, verify-artifacts]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: enhanced-second-brain-*
           path: release-assets
